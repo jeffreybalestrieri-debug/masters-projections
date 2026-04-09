@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Masters Tournament — Round Projections</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+  :root {
+    --bg:#0a0f0a;--surface:#0f1a0f;--border:#1a2e1a;--border-bright:#2a4a2a;
+    --green:#00c853;--green-dim:#1a5c2a;--red:#ff4444;--gold:#c8a400;--blue:#4aa8ff;
+    --text:#d4e8d4;--text-muted:#5a8a5a;--text-dim:#3a5a3a;--header-bg:#080d08;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',sans-serif;min-height:100vh;font-size:13px;}
+
+  .topbar{background:var(--header-bg);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:24px;flex-wrap:wrap;}
+  .tourney-info h1{font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:600;letter-spacing:.02em;}
+  .tourney-info p{font-size:11px;color:var(--text-muted);margin-top:1px;}
+  .controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-left:auto;}
+  .ctrl-group{display:flex;flex-direction:column;gap:3px;}
+  .ctrl-label{font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;}
+  .ctrl-group input[type="number"]{background:var(--surface);border:1px solid var(--border-bright);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:500;padding:5px 8px;width:70px;outline:none;border-radius:2px;}
+  .ctrl-group input:focus{border-color:var(--green);}
+  .ctrl-group select{background:var(--surface);border:1px solid var(--border-bright);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:13px;padding:5px 8px;outline:none;border-radius:2px;cursor:pointer;}
+  .btn-row{display:flex;gap:8px;align-self:flex-end;}
+  .btn{border:none;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;padding:7px 16px;cursor:pointer;letter-spacing:.05em;border-radius:2px;text-transform:uppercase;transition:background .15s;}
+  .btn-green{background:var(--green);color:#000;}.btn-green:hover{background:#00e060;}
+  .btn-blue{background:var(--blue);color:#000;}.btn-blue:hover{background:#70c0ff;}
+  .btn-blue:disabled{background:#2a4a6a;color:#5a8aaa;cursor:not-allowed;}
+
+  .statsbar{background:var(--header-bg);border-bottom:1px solid var(--border);padding:7px 20px;display:flex;align-items:center;gap:24px;font-family:'IBM Plex Mono',monospace;font-size:11px;flex-wrap:wrap;}
+  .stat{display:flex;flex-direction:column;gap:2px;}
+  .stat-label{color:var(--text-dim);font-size:9px;text-transform:uppercase;letter-spacing:.08em;}
+  .stat-value{color:var(--green);font-weight:600;}
+  .stat-value.blue{color:var(--blue);}
+  .odds-status{margin-left:auto;font-size:11px;font-family:'IBM Plex Mono',monospace;padding:3px 10px;border-radius:2px;border:1px solid var(--border-bright);color:var(--text-muted);}
+  .odds-status.loaded{border-color:var(--blue);color:var(--blue);}
+  .odds-status.loading{border-color:var(--gold);color:var(--gold);}
+  .odds-status.error{border-color:var(--red);color:var(--red);}
+
+  .toolbar{padding:8px 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--border);background:var(--bg);flex-wrap:wrap;}
+  .search-box{background:var(--surface);border:1px solid var(--border-bright);color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:12px;padding:6px 10px;width:200px;outline:none;border-radius:2px;}
+  .search-box::placeholder{color:var(--text-dim);}
+  .search-box:focus{border-color:var(--green);}
+  .filter-btns{display:flex;gap:6px;flex-wrap:wrap;}
+  .filter-btn{background:transparent;border:1px solid var(--border-bright);color:var(--text-muted);font-family:'IBM Plex Mono',monospace;font-size:10px;padding:4px 10px;cursor:pointer;border-radius:2px;text-transform:uppercase;letter-spacing:.05em;transition:all .1s;}
+  .filter-btn:hover,.filter-btn.active{background:var(--green-dim);border-color:var(--green);color:var(--green);}
+
+  .table-wrap{overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;}
+  thead th{background:var(--header-bg);border-bottom:1px solid var(--border-bright);padding:8px 12px;font-size:9px;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim);text-align:left;white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0;z-index:10;}
+  thead th:hover{color:var(--green);}
+  thead th.sorted{color:var(--green);}
+  thead th.odds-col{color:#3a6aaa;}
+  thead th.odds-col:hover,thead th.odds-col.sorted{color:var(--blue);}
+  .sort-arrow{margin-left:4px;opacity:.6;}
+  tbody tr{border-bottom:1px solid var(--border);transition:background .1s;}
+  tbody tr:hover{background:#0f1f0f;}
+  td{padding:7px 12px;white-space:nowrap;font-size:12px;}
+  .td-rank{color:var(--text-dim);font-size:11px;width:32px;}
+  .td-name{color:var(--text);font-weight:500;}
+  .td-score{font-weight:600;font-size:13px;}
+  .neg{color:var(--green);}.pos{color:var(--red);}.even{color:var(--text-muted);}
+  .td-sg{color:var(--text-muted);font-size:11px;}
+  .td-adj{font-size:11px;}
+  .adj-pos{color:#4a9a5a;}.adj-neg{color:#9a4a4a;}.adj-neu{color:var(--text-dim);}
+  .td-std{color:var(--text-dim);font-size:11px;}
+  .td-line{font-size:12px;font-weight:600;color:var(--blue);}
+  .td-line.empty{color:var(--text-dim);font-weight:400;}
+  .td-edge{font-size:12px;font-weight:600;}
+  .td-edge.play{color:var(--green);}.td-edge.fade{color:var(--red);}.td-edge.push,.td-edge.empty{color:var(--text-dim);font-weight:400;}
+  .score-bar-wrap{position:relative;height:4px;background:var(--border);border-radius:2px;width:70px;}
+  .score-bar-fill{position:absolute;top:0;height:4px;border-radius:2px;background:var(--green);}
+  .badge-hon{font-size:9px;color:var(--gold);border:1px solid var(--gold);padding:1px 5px;border-radius:2px;margin-left:6px;opacity:.7;vertical-align:middle;}
+  .no-results{text-align:center;padding:40px;color:var(--text-dim);font-size:12px;}
+  ::-webkit-scrollbar{width:6px;height:6px;}
+  ::-webkit-scrollbar-track{background:var(--bg);}
+  ::-webkit-scrollbar-thumb{background:var(--border-bright);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="tourney-info">
+    <h1>Masters Tournament</h1>
+    <p>Augusta National Golf Club</p>
+  </div>
+  <div class="controls">
+    <div class="ctrl-group">
+      <span class="ctrl-label">Par</span>
+      <input type="number" id="inp-par" value="72" step="1">
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Round</span>
+      <select id="inp-round">
+        <option value="R1" selected>Round 1</option>
+        <option value="R2">Round 2</option>
+        <option value="R3">Round 3</option>
+        <option value="R4">Round 4</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">Scoring Avg</span>
+      <input type="number" id="inp-scoring" value="0.6" step="0.1">
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-green" onclick="recalculate()">↻ Refresh</button>
+      <button class="btn btn-blue" id="btn-odds" onclick="fetchOdds()">⬇ Pull Odds</button>
+    </div>
+  </div>
+</div>
+
+<div class="statsbar">
+  <div class="stat"><span class="stat-label">Field</span><span class="stat-value" id="stat-count">91</span></div>
+  <div class="stat"><span class="stat-label">Field Avg SG</span><span class="stat-value" id="stat-avgsg">—</span></div>
+  <div class="stat"><span class="stat-label">Scoring Avg</span><span class="stat-value" id="stat-scoring">+0.6</span></div>
+  <div class="stat"><span class="stat-label">Par</span><span class="stat-value" id="stat-par">72</span></div>
+  <div class="stat"><span class="stat-label">Round</span><span class="stat-value" id="stat-round">R1</span></div>
+  <div class="stat"><span class="stat-label">Lines</span><span class="stat-value blue" id="stat-lines">0</span></div>
+  <div class="stat"><span class="stat-label">Updated</span><span class="stat-value" id="stat-time">—</span></div>
+  <span class="odds-status" id="odds-status">No odds loaded</span>
+</div>
+
+<div class="toolbar">
+  <input class="search-box" type="text" id="search" placeholder="Search player..." oninput="renderTable()">
+  <div class="filter-btns">
+    <button class="filter-btn active" onclick="setFilter('all',this)">All</button>
+    <button class="filter-btn" onclick="setFilter('competitive',this)">Competitive</button>
+    <button class="filter-btn" onclick="setFilter('hasline',this)">Has Line</button>
+    <button class="filter-btn" onclick="setFilter('playunder',this)">▼ Under</button>
+    <button class="filter-btn" onclick="setFilter('fadeunder',this)">▲ Fade</button>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th onclick="sortBy('rank')" id="th-rank">#<span class="sort-arrow">↕</span></th>
+        <th onclick="sortBy('name')" id="th-name">Player<span class="sort-arrow">↕</span></th>
+        <th onclick="sortBy('projScore')" id="th-projScore" class="sorted">Proj<span class="sort-arrow">↑</span></th>
+        <th onclick="sortBy('toPar')" id="th-toPar">+/-<span class="sort-arrow">↕</span></th>
+        <th onclick="sortBy('sg')" id="th-sg">SG Total<span class="sort-arrow">↕</span></th>
+        <th onclick="sortBy('sgVsField')" id="th-sgVsField">SG vs Field<span class="sort-arrow">↕</span></th>
+        <th onclick="sortBy('major')" id="th-major">Major<span class="sort-arrow">↕</span></th>
+        <th onclick="sortBy('fit')" id="th-fit">Fit<span class="sort-arrow">↕</span></th>
+        <th onclick="sortBy('timing')" id="th-timing">Timing<span class="sort-arrow">↕</span></th>
+        <th onclick="sortBy('std')" id="th-std">σ<span class="sort-arrow">↕</span></th>
+        <th onclick="sortBy('line')" id="th-line" class="odds-col">Line<span class="sort-arrow">↕</span></th>
+        <th onclick="sortBy('edge')" id="th-edge" class="odds-col">Edge<span class="sort-arrow">↕</span></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<script>
+const CEREMONIAL=new Set(["Couples, Fred","Singh, Vijay","Weir, Mike","Olazabal, Jose Maria","Watson, Bubba","Johnson, Zach","Cabrera, Angel","Willett, Danny","Garcia, Sergio","Schwartzel, Charl"]);
+const API_KEY='f5d85bfa051024860bc10ad32948aefa';
+const RAW=[{"name":"Scheffler, Scottie","final_prediction":3.014,"std_dev":2.797,"baseline":2.778,"major_adj":0.086,"course_fit_total_adj":0.074,"timing_adj":-0.129},{"name":"Rahm, Jon","final_prediction":2.619,"std_dev":2.775,"baseline":2.097,"major_adj":0.025,"course_fit_total_adj":0.077,"timing_adj":-0.001},{"name":"McIlroy, Rory","final_prediction":2.45,"std_dev":2.858,"baseline":1.88,"major_adj":0.129,"course_fit_total_adj":0.111,"timing_adj":-0.17},{"name":"Schauffele, Xander","final_prediction":2.34,"std_dev":2.849,"baseline":1.777,"major_adj":0.144,"course_fit_total_adj":0.079,"timing_adj":-0.001},{"name":"Fitzpatrick, Matt","final_prediction":2.242,"std_dev":2.796,"baseline":1.759,"major_adj":0.078,"course_fit_total_adj":0.007,"timing_adj":-0.056},{"name":"Fleetwood, Tommy","final_prediction":2.24,"std_dev":2.747,"baseline":1.769,"major_adj":0.076,"course_fit_total_adj":-0.02,"timing_adj":0.047},{"name":"DeChambeau, Bryson","final_prediction":2.152,"std_dev":2.93,"baseline":1.561,"major_adj":0.085,"course_fit_total_adj":0.098,"timing_adj":0.045},{"name":"Matsuyama, Hideki","final_prediction":2.105,"std_dev":2.793,"baseline":1.445,"major_adj":0.097,"course_fit_total_adj":0.054,"timing_adj":0.12},{"name":"Aberg, Ludvig","final_prediction":2.056,"std_dev":2.884,"baseline":1.595,"major_adj":0.04,"course_fit_total_adj":0.072,"timing_adj":0.219},{"name":"Young, Cameron","final_prediction":2.009,"std_dev":2.867,"baseline":1.754,"major_adj":0.053,"course_fit_total_adj":0.081,"timing_adj":0.042},{"name":"MacIntyre, Robert","final_prediction":2.004,"std_dev":2.759,"baseline":1.696,"major_adj":0.062,"course_fit_total_adj":0.067,"timing_adj":0.093},{"name":"Lee, Min Woo","final_prediction":1.912,"std_dev":2.849,"baseline":1.397,"major_adj":0.057,"course_fit_total_adj":0.103,"timing_adj":0.125},{"name":"Henley, Russell","final_prediction":1.784,"std_dev":2.723,"baseline":1.639,"major_adj":0.045,"course_fit_total_adj":-0.072,"timing_adj":0.041},{"name":"Kim, Si Woo","final_prediction":1.78,"std_dev":2.747,"baseline":1.426,"major_adj":-0.002,"course_fit_total_adj":-0.122,"timing_adj":0.101},{"name":"Morikawa, Collin","final_prediction":1.739,"std_dev":2.793,"baseline":1.41,"major_adj":0.075,"course_fit_total_adj":-0.104,"timing_adj":-0.029},{"name":"Spieth, Jordan","final_prediction":1.676,"std_dev":2.791,"baseline":0.905,"major_adj":0.078,"course_fit_total_adj":0.05,"timing_adj":0.096},{"name":"Rose, Justin","final_prediction":1.544,"std_dev":2.869,"baseline":0.977,"major_adj":0.098,"course_fit_total_adj":0.026,"timing_adj":0.036},{"name":"Cantlay, Patrick","final_prediction":1.5,"std_dev":2.766,"baseline":1.275,"major_adj":0.038,"course_fit_total_adj":0.037,"timing_adj":-0.055},{"name":"McNealy, Maverick","final_prediction":1.465,"std_dev":2.844,"baseline":1.249,"major_adj":0.009,"course_fit_total_adj":0.07,"timing_adj":0.094},{"name":"Hojgaard, Nicolai","final_prediction":1.398,"std_dev":2.874,"baseline":1.186,"major_adj":0.042,"course_fit_total_adj":0.114,"timing_adj":0.048},{"name":"Hovland, Viktor","final_prediction":1.384,"std_dev":2.789,"baseline":1.205,"major_adj":0.081,"course_fit_total_adj":-0.0,"timing_adj":-0.033},{"name":"Knapp, Jake","final_prediction":1.374,"std_dev":2.904,"baseline":1.344,"major_adj":-0.039,"course_fit_total_adj":0.131,"timing_adj":0.165},{"name":"Reed, Patrick","final_prediction":1.343,"std_dev":2.702,"baseline":0.797,"major_adj":0.103,"course_fit_total_adj":0.016,"timing_adj":0.043},{"name":"Bhatia, Akshay","final_prediction":1.336,"std_dev":2.801,"baseline":1.274,"major_adj":0.01,"course_fit_total_adj":0.04,"timing_adj":0.081},{"name":"English, Harris","final_prediction":1.333,"std_dev":2.74,"baseline":1.145,"major_adj":0.063,"course_fit_total_adj":0.021,"timing_adj":-0.019},{"name":"Bridgeman, Jacob","final_prediction":1.324,"std_dev":2.805,"baseline":1.318,"major_adj":-0.049,"course_fit_total_adj":0.08,"timing_adj":0.019},{"name":"Scott, Adam","final_prediction":1.324,"std_dev":2.809,"baseline":1.07,"major_adj":0.097,"course_fit_total_adj":0.048,"timing_adj":0.075},{"name":"Spaun, J.J.","final_prediction":1.311,"std_dev":2.783,"baseline":1.204,"major_adj":0.037,"course_fit_total_adj":-0.029,"timing_adj":0.028},{"name":"Gotterup, Chris","final_prediction":1.293,"std_dev":2.911,"baseline":1.16,"major_adj":-0.006,"course_fit_total_adj":0.121,"timing_adj":-0.003},{"name":"Thomas, Justin","final_prediction":1.287,"std_dev":2.866,"baseline":0.933,"major_adj":-0.02,"course_fit_total_adj":0.151,"timing_adj":-0.172},{"name":"Day, Jason","final_prediction":1.246,"std_dev":2.785,"baseline":0.908,"major_adj":0.098,"course_fit_total_adj":0.051,"timing_adj":0.019},{"name":"Lowry, Shane","final_prediction":1.241,"std_dev":2.753,"baseline":1.112,"major_adj":0.101,"course_fit_total_adj":-0.021,"timing_adj":0.068},{"name":"Burns, Sam","final_prediction":1.194,"std_dev":2.848,"baseline":1.246,"major_adj":0.036,"course_fit_total_adj":0.09,"timing_adj":-0.014},{"name":"Straka, Sepp","final_prediction":1.097,"std_dev":2.819,"baseline":1.047,"major_adj":0.016,"course_fit_total_adj":-0.026,"timing_adj":0.105},{"name":"Koepka, Brooks","final_prediction":1.078,"std_dev":2.885,"baseline":0.281,"major_adj":0.176,"course_fit_total_adj":0.034,"timing_adj":0.21},{"name":"Griffin, Ben","final_prediction":1.078,"std_dev":2.729,"baseline":1.126,"major_adj":-0.013,"course_fit_total_adj":0.059,"timing_adj":-0.104},{"name":"Hall, Harry","final_prediction":1.047,"std_dev":2.73,"baseline":1.067,"major_adj":-0.027,"course_fit_total_adj":0.132,"timing_adj":-0.036},{"name":"Kitayama, Kurt","final_prediction":1.045,"std_dev":2.85,"baseline":0.867,"major_adj":0.038,"course_fit_total_adj":0.041,"timing_adj":-0.027},{"name":"Stevens, Sam","final_prediction":1.032,"std_dev":2.764,"baseline":0.789,"major_adj":-0.009,"course_fit_total_adj":-0.005,"timing_adj":0.06},{"name":"Gerard, Ryan","final_prediction":1.008,"std_dev":2.793,"baseline":0.957,"major_adj":-0.011,"course_fit_total_adj":-0.05,"timing_adj":-0.065},{"name":"Conners, Corey","final_prediction":0.959,"std_dev":2.794,"baseline":0.908,"major_adj":0.029,"course_fit_total_adj":-0.107,"timing_adj":-0.002},{"name":"Noren, Alex","final_prediction":0.944,"std_dev":2.731,"baseline":1.175,"major_adj":0.038,"course_fit_total_adj":0.023,"timing_adj":0.083},{"name":"Penge, Marco","final_prediction":0.871,"std_dev":2.922,"baseline":0.494,"major_adj":-0.062,"course_fit_total_adj":0.086,"timing_adj":0.056},{"name":"Smith, Cameron","final_prediction":0.851,"std_dev":2.791,"baseline":0.337,"major_adj":0.054,"course_fit_total_adj":0.151,"timing_adj":0.044},{"name":"Hojgaard, Rasmus","final_prediction":0.84,"std_dev":2.889,"baseline":0.723,"major_adj":0.001,"course_fit_total_adj":0.142,"timing_adj":-0.031},{"name":"Bradley, Keegan","final_prediction":0.828,"std_dev":2.81,"baseline":0.79,"major_adj":0.046,"course_fit_total_adj":0.029,"timing_adj":-0.19},{"name":"Taylor, Nick","final_prediction":0.785,"std_dev":2.699,"baseline":0.866,"major_adj":0.024,"course_fit_total_adj":-0.005,"timing_adj":0.093},{"name":"Hatton, Tyrrell","final_prediction":0.774,"std_dev":2.828,"baseline":0.547,"major_adj":0.085,"course_fit_total_adj":0.04,"timing_adj":-0.025},{"name":"Im, Sungjae","final_prediction":0.695,"std_dev":2.8,"baseline":0.238,"major_adj":-0.026,"course_fit_total_adj":-0.003,"timing_adj":0.103},{"name":"Berger, Daniel","final_prediction":0.695,"std_dev":2.791,"baseline":0.663,"major_adj":0.018,"course_fit_total_adj":-0.083,"timing_adj":0.024},{"name":"Reitan, Kristoffer","final_prediction":0.632,"std_dev":2.909,"baseline":0.452,"major_adj":-0.073,"course_fit_total_adj":0.019,"timing_adj":-0.008},{"name":"McCarty, Matt","final_prediction":0.623,"std_dev":2.768,"baseline":0.499,"major_adj":-0.047,"course_fit_total_adj":-0.021,"timing_adj":0.03},{"name":"Woodland, Gary","final_prediction":0.621,"std_dev":2.853,"baseline":0.488,"major_adj":0.051,"course_fit_total_adj":0.03,"timing_adj":0.127},{"name":"Fox, Ryan","final_prediction":0.591,"std_dev":2.793,"baseline":0.573,"major_adj":0.048,"course_fit_total_adj":0.112,"timing_adj":0.0},{"name":"Kim, Michael","final_prediction":0.568,"std_dev":2.786,"baseline":0.534,"major_adj":0.015,"course_fit_total_adj":0.057,"timing_adj":0.12},{"name":"Jarvis, Casey","final_prediction":0.502,"std_dev":2.815,"baseline":0.592,"major_adj":-0.155,"course_fit_total_adj":-0.044,"timing_adj":0.154},{"name":"Clark, Wyndham","final_prediction":0.489,"std_dev":2.877,"baseline":0.35,"major_adj":0.012,"course_fit_total_adj":0.081,"timing_adj":-0.017},{"name":"Harman, Brian","final_prediction":0.488,"std_dev":2.745,"baseline":0.361,"major_adj":0.069,"course_fit_total_adj":-0.04,"timing_adj":0.065},{"name":"Ortiz, Carlos","final_prediction":0.469,"std_dev":2.84,"baseline":0.572,"major_adj":-0.012,"course_fit_total_adj":0.054,"timing_adj":-0.069},{"name":"Novak, Andrew","final_prediction":0.453,"std_dev":2.831,"baseline":0.349,"major_adj":-0.042,"course_fit_total_adj":0.029,"timing_adj":0.114},{"name":"Greyserman, Max","final_prediction":0.452,"std_dev":2.883,"baseline":0.355,"major_adj":0.018,"course_fit_total_adj":0.145,"timing_adj":-0.1},{"name":"Li, Haotong","final_prediction":0.445,"std_dev":2.835,"baseline":0.286,"major_adj":0.021,"course_fit_total_adj":-0.014,"timing_adj":-0.025},{"name":"Homa, Max","final_prediction":0.368,"std_dev":2.845,"baseline":0.231,"major_adj":-0.002,"course_fit_total_adj":0.01,"timing_adj":0.101},{"name":"McKibbin, Tom","final_prediction":0.324,"std_dev":2.776,"baseline":0.305,"major_adj":-0.059,"course_fit_total_adj":-0.024,"timing_adj":-0.047},{"name":"Keefer, Johnny","final_prediction":0.322,"std_dev":2.878,"baseline":0.193,"major_adj":-0.047,"course_fit_total_adj":-0.004,"timing_adj":0.013},{"name":"Rai, Aaron","final_prediction":0.299,"std_dev":2.716,"baseline":0.483,"major_adj":0.024,"course_fit_total_adj":-0.159,"timing_adj":-0.16},{"name":"Brennan, Michael","final_prediction":0.265,"std_dev":2.898,"baseline":0.233,"major_adj":-0.05,"course_fit_total_adj":-0.018,"timing_adj":-0.041},{"name":"Valimaki, Sami","final_prediction":0.203,"std_dev":2.795,"baseline":0.338,"major_adj":-0.037,"course_fit_total_adj":-0.022,"timing_adj":0.047},{"name":"Neergaard-Petersen, Rasmus","final_prediction":0.201,"std_dev":2.825,"baseline":0.269,"major_adj":-0.065,"course_fit_total_adj":-0.044,"timing_adj":-0.084},{"name":"Echavarria, Nico","final_prediction":0.189,"std_dev":2.81,"baseline":0.422,"major_adj":-0.004,"course_fit_total_adj":-0.044,"timing_adj":-0.056},{"name":"Johnson, Dustin","final_prediction":0.159,"std_dev":2.893,"baseline":0.01,"major_adj":0.083,"course_fit_total_adj":0.056,"timing_adj":-0.005},{"name":"Garcia, Sergio","final_prediction":0.126,"std_dev":2.786,"baseline":0.14,"major_adj":0.065,"course_fit_total_adj":-0.088,"timing_adj":-0.007},{"name":"Schwartzel, Charl","final_prediction":0.118,"std_dev":2.777,"baseline":-0.007,"major_adj":0.078,"course_fit_total_adj":0.031,"timing_adj":-0.116},{"name":"Potgieter, Aldrich","final_prediction":-0.035,"std_dev":2.975,"baseline":-0.25,"major_adj":-0.041,"course_fit_total_adj":0.059,"timing_adj":0.018},{"name":"Watson, Bubba","final_prediction":-0.151,"std_dev":2.867,"baseline":-0.144,"major_adj":-0.07,"course_fit_total_adj":-0.008,"timing_adj":-0.138},{"name":"Johnson, Zach","final_prediction":-0.165,"std_dev":2.692,"baseline":0.01,"major_adj":0.038,"course_fit_total_adj":-0.111,"timing_adj":0.041},{"name":"Willett, Danny","final_prediction":-0.686,"std_dev":2.865,"baseline":-1.067,"major_adj":0.049,"course_fit_total_adj":0.008,"timing_adj":0.028},{"name":"Riley, Davis","final_prediction":-0.697,"std_dev":3.002,"baseline":-0.862,"major_adj":0.004,"course_fit_total_adj":0.118,"timing_adj":-0.024},{"name":"Campbell, Brian","final_prediction":-1.304,"std_dev":2.794,"baseline":-0.867,"major_adj":0.004,"course_fit_total_adj":-0.115,"timing_adj":-0.147},{"name":"Kataoka, Naoyuki","final_prediction":-1.443,"std_dev":2.902,"baseline":-1.188,"major_adj":-0.15,"course_fit_total_adj":0.058,"timing_adj":-0.113},{"name":"Howell, Mason","final_prediction":-1.53,"std_dev":3.028,"baseline":-1.769,"major_adj":-0.044,"course_fit_total_adj":-0.014,"timing_adj":0.221},{"name":"Fang, Ethan","final_prediction":-1.617,"std_dev":2.95,"baseline":-1.391,"major_adj":-0.044,"course_fit_total_adj":-0.046,"timing_adj":-0.123},{"name":"Cabrera, Angel","final_prediction":-1.746,"std_dev":3.078,"baseline":-1.939,"major_adj":0.003,"course_fit_total_adj":-0.07,"timing_adj":-0.11},{"name":"Singh, Vijay","final_prediction":-1.841,"std_dev":2.976,"baseline":-1.665,"major_adj":0.005,"course_fit_total_adj":-0.08,"timing_adj":0.044},{"name":"Couples, Fred","final_prediction":-1.859,"std_dev":3.005,"baseline":-2.09,"major_adj":0.014,"course_fit_total_adj":-0.073,"timing_adj":-0.026},{"name":"Laopakdee, Fifa","final_prediction":-1.956,"std_dev":3.003,"baseline":-1.808,"major_adj":-0.122,"course_fit_total_adj":-0.041,"timing_adj":0.013},{"name":"Herrington, Jackson","final_prediction":-2.435,"std_dev":3.063,"baseline":-2.276,"major_adj":-0.1,"course_fit_total_adj":-0.052,"timing_adj":0.055},{"name":"Weir, Mike","final_prediction":-2.478,"std_dev":3.006,"baseline":-2.81,"major_adj":0.093,"course_fit_total_adj":-0.081,"timing_adj":0.101},{"name":"Pulcini, Mateo","final_prediction":-3.256,"std_dev":3.237,"baseline":-2.952,"major_adj":-0.1,"course_fit_total_adj":-0.069,"timing_adj":-0.073},{"name":"Holtz, Brandon","final_prediction":-3.369,"std_dev":3.29,"baseline":-2.954,"major_adj":-0.1,"course_fit_total_adj":-0.072,"timing_adj":-0.181},{"name":"Olazabal, Jose Maria","final_prediction":-4.299,"std_dev":3.278,"baseline":-4.455,"major_adj":-0.035,"course_fit_total_adj":-0.066,"timing_adj":0.054}];
+
+let sortKey='projScore',sortDir=1,activeFilter='all',computed=[],oddsMap={};
+
+function normName(n){return n.toLowerCase().replace(/[^a-z\s]/g,'').replace(/\s+/g,' ').trim();}
+function dispName(n){const p=n.split(', ');return p.length===2?`${p[1]} ${p[0]}`:n;}
+function fmt(n,d=3){const s=n.toFixed(d);return n>=0?'+'+s:s;}
+
+function matchPlayer(api){
+  const norm=normName(api);
+  for(const p of RAW){if(normName(dispName(p.name))===norm)return p.name;}
+  const pts=norm.split(' '),last=pts[pts.length-1],first=pts[0];
+  for(const p of RAW){const dp=normName(dispName(p.name)).split(' ');if(dp[dp.length-1]===last&&dp[0].startsWith(first[0]))return p.name;}
+  for(const p of RAW){const dp=normName(dispName(p.name)).split(' ');if(dp[dp.length-1]===last)return p.name;}
+  return null;
+}
+
+function setStatus(msg,cls=''){const el=document.getElementById('odds-status');el.className='odds-status'+(cls?' '+cls:'');el.textContent=msg;}
+
+async function fetchOdds(){
+  const btn=document.getElementById('btn-odds');
+  btn.disabled=true;btn.textContent='⏳ Loading...';
+  setStatus('Fetching...','loading');
+  oddsMap={};
+  try{
+    const sRes=await fetch(`https://api.the-odds-api.com/v4/sports?apiKey=${API_KEY}&all=true`);
+    const sports=await sRes.json();
+    if(sports.error_code)throw new Error(sports.message||'API error');
+    const golfKeys=sports.filter(s=>s.key.includes('golf')||s.title.toLowerCase().includes('golf')||s.title.toLowerCase().includes('master')).map(s=>s.key);
+    const propMarkets=['player_first_round_score','player_round_score','player_round_1_score'];
+    let loaded=0;
+    for(const sportKey of golfKeys){
+      try{
+        const evRes=await fetch(`https://api.the-odds-api.com/v4/sports/${sportKey}/events?apiKey=${API_KEY}`);
+        const events=await evRes.json();
+        if(!Array.isArray(events))continue;
+        for(const ev of events){
+          for(const market of propMarkets){
+            try{
+              let res=await fetch(`https://api.the-odds-api.com/v4/sports/${sportKey}/events/${ev.id}/odds?apiKey=${API_KEY}&markets=${market}&bookmakers=hardrockbet&oddsFormat=american`);
+              let data=await res.json();
+              let n=parseOdds(data,market);
+              if(n===0){
+                res=await fetch(`https://api.the-odds-api.com/v4/sports/${sportKey}/events/${ev.id}/odds?apiKey=${API_KEY}&markets=${market}&oddsFormat=american`);
+                data=await res.json();
+                n=parseOdds(data,market);
+              }
+              loaded+=n;
+              if(loaded>0){finishLoad(loaded,btn);return;}
+            }catch(e){}
+          }
+        }
+      }catch(e){}
+      for(const market of propMarkets){
+        try{
+          const res=await fetch(`https://api.the-odds-api.com/v4/sports/${sportKey}/odds?apiKey=${API_KEY}&markets=${market}&bookmakers=hardrockbet&oddsFormat=american`);
+          const data=await res.json();
+          if(Array.isArray(data)){for(const ev of data)loaded+=parseOdds(ev,market);}
+          if(loaded>0){finishLoad(loaded,btn);return;}
+        }catch(e){}
+      }
+    }
+    setStatus('Market not live yet','error');
+  }catch(err){setStatus(`Error: ${err.message}`,'error');}
+  btn.disabled=false;btn.textContent='⬇ Pull Odds';
+}
+
+function finishLoad(loaded,btn){
+  setStatus(`✓ ${loaded} lines`,'loaded');
+  document.getElementById('stat-lines').textContent=loaded;
+  recalculate();
+  btn.disabled=false;btn.textContent='↻ Refresh Odds';
+}
+
+function parseOdds(data,market){
+  let count=0;
+  const books=data.bookmakers||[];
+  const book=books.find(b=>b.key==='hardrockbet')||books[0];
+  if(!book)return 0;
+  const mkt=book.markets&&book.markets.find(m=>m.key===market);
+  if(!mkt)return 0;
+  for(const out of mkt.outcomes){
+    const pName=out.description||out.name;
+    const line=parseFloat(out.point);
+    if(!pName||isNaN(line))continue;
+    const matched=matchPlayer(pName);
+    if(matched&&!oddsMap[matched]){oddsMap[matched]=line;count++;}
+  }
+  return count;
+}
+
+function recalculate(){
+  const par=parseFloat(document.getElementById('inp-par').value)||72;
+  const scoring=parseFloat(document.getElementById('inp-scoring').value)||0.6;
+  const round=document.getElementById('inp-round').value;
+  const fieldAvg=RAW.reduce((s,p)=>s+p.final_prediction,0)/RAW.length;
+  computed=RAW.map(p=>{
+    const sgVsField=p.final_prediction-fieldAvg;
+    const projScore=par+scoring-sgVsField;
+    const toPar=projScore-par;
+    const line=oddsMap[p.name]!==undefined?oddsMap[p.name]:null;
+    const edge=line!==null?projScore-line:null;
+    return{...p,fieldAvg,sgVsField,projScore,toPar,line,edge,ceremonial:CEREMONIAL.has(p.name)};
+  });
+  document.getElementById('stat-count').textContent=RAW.length;
+  document.getElementById('stat-avgsg').textContent=fmt(fieldAvg,3);
+  document.getElementById('stat-scoring').textContent=(scoring>=0?'+':'')+scoring.toFixed(1);
+  document.getElementById('stat-par').textContent=par;
+  document.getElementById('stat-round').textContent=round;
+  document.getElementById('stat-lines').textContent=Object.keys(oddsMap).length;
+  document.getElementById('stat-time').textContent=new Date().toLocaleTimeString();
+  renderTable();
+}
+
+function setFilter(f,btn){activeFilter=f;document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');renderTable();}
+
+function sortBy(key){
+  if(sortKey===key)sortDir*=-1;else{sortKey=key;sortDir=1;}
+  document.querySelectorAll('thead th').forEach(th=>{th.classList.remove('sorted');const a=th.querySelector('.sort-arrow');if(a)a.textContent='↕';});
+  const th=document.getElementById('th-'+key);
+  if(th){th.classList.add('sorted');const a=th.querySelector('.sort-arrow');if(a)a.textContent=sortDir===1?'↑':'↓';}
+  renderTable();
+}
+
+function renderTable(){
+  const search=document.getElementById('search').value.toLowerCase();
+  let rows=[...computed];
+  if(activeFilter==='competitive')rows=rows.filter(p=>!p.ceremonial);
+  if(activeFilter==='hasline')rows=rows.filter(p=>p.line!==null);
+  if(activeFilter==='playunder')rows=rows.filter(p=>p.edge!==null&&p.edge<-0.1);
+  if(activeFilter==='fadeunder')rows=rows.filter(p=>p.edge!==null&&p.edge>0.1);
+  if(search)rows=rows.filter(p=>p.name.toLowerCase().includes(search)||dispName(p.name).toLowerCase().includes(search));
+
+  const keyMap={rank:'projScore',projScore:'projScore',toPar:'toPar',line:'line',edge:'edge'};
+  const sk=keyMap[sortKey]||sortKey;
+  const flipKeys=new Set(['final_prediction','sgVsField','major_adj','course_fit_total_adj','timing_adj','std_dev']);
+  rows.sort((a,b)=>{
+    let av=a[sk]??9999,bv=b[sk]??9999;
+    if(sk==='name'){return a.name.localeCompare(b.name)*sortDir;}
+    if(flipKeys.has(sk)){av=-av;bv=-bv;}
+    return(av-bv)*sortDir;
+  });
+
+  const worst=Math.max(...computed.map(p=>p.projScore));
+  const best=Math.min(...computed.map(p=>p.projScore));
+  const range=worst-best||1;
+
+  if(!rows.length){document.getElementById('tbody').innerHTML=`<tr><td colspan="13" class="no-results">No players found</td></tr>`;return;}
+
+  document.getElementById('tbody').innerHTML=rows.map((p,i)=>{
+    const sc=p.toPar<-0.05?'neg':p.toPar>0.05?'pos':'even';
+    const tpStr=Math.abs(p.toPar)<0.05?'E':(p.toPar>0?'+':'')+p.toPar.toFixed(1);
+    const bar=((worst-p.projScore)/range*100).toFixed(1);
+    const cer=p.ceremonial?`<span class="badge-hon">HON</span>`:'';
+    const ac=v=>v>0.01?'adj-pos':v<-0.01?'adj-neg':'adj-neu';
+    const lineCell=p.line!==null?`<td class="td-line">${p.line.toFixed(1)}</td>`:`<td class="td-line empty">—</td>`;
+    let edgeCell;
+    if(p.edge!==null){
+      const es=(p.edge>0?'+':'')+p.edge.toFixed(2);
+      if(p.edge<-0.1)edgeCell=`<td class="td-edge play">▼ ${es}</td>`;
+      else if(p.edge>0.1)edgeCell=`<td class="td-edge fade">▲ ${es}</td>`;
+      else edgeCell=`<td class="td-edge push">${es}</td>`;
+    }else edgeCell=`<td class="td-edge empty">—</td>`;
+
+    return`<tr>
+      <td class="td-rank">${i+1}</td>
+      <td class="td-name">${dispName(p.name)}${cer}</td>
+      <td class="td-score ${sc}">${p.projScore.toFixed(1)}</td>
+      <td class="td-score ${sc}" style="font-size:11px">${tpStr}</td>
+      <td class="td-sg">${fmt(p.final_prediction,3)}</td>
+      <td class="td-sg">${fmt(p.sgVsField,3)}</td>
+      <td class="td-adj ${ac(p.major_adj)}">${fmt(p.major_adj,3)}</td>
+      <td class="td-adj ${ac(p.course_fit_total_adj)}">${fmt(p.course_fit_total_adj,3)}</td>
+      <td class="td-adj ${ac(p.timing_adj)}">${fmt(p.timing_adj,3)}</td>
+      <td class="td-std">${p.std_dev.toFixed(3)}</td>
+      ${lineCell}${edgeCell}
+      <td><div class="score-bar-wrap"><div class="score-bar-fill" style="width:${bar}%"></div></div></td>
+    </tr>`;
+  }).join('');
+}
+
+recalculate();
+</script>
+</body>
+</html>
